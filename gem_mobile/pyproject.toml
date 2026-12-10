@@ -1,0 +1,9 @@
+[build-system]
+requires = ["flit_core>=3.4,<4"]
+build-backend = "flit_core.buildapi"
+
+[project]
+name = "gem_mobile"
+version = "1.0.0"
+description = "Permission-scoped live locations for GEM HR"
+authors = [{name = "GEM HR"}]
