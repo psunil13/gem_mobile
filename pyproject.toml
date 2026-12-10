@@ -4,7 +4,7 @@ build-backend = "flit_core.buildapi"
 
 [project]
 name = "gem_mobile"
-version = "1.0.0"
+version = "1.1.0"
 description = "Permission-scoped live locations for GEM HR"
 authors = [{ name = "GEM HR" }]
 readme = "README.md"
@@ -17,4 +17,4 @@ dependencies = [
 name = "gem_mobile"
 
 [tool.bench.frappe-dependencies]
-frappe = ">=14.0.0,<17.0.0"
+frappe = ">=15.121.3,<16.0.0"
