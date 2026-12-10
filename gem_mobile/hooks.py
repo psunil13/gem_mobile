@@ -2,3 +2,8 @@ app_name = "gem_mobile"
 app_title = "GEM Mobile"
 app_publisher = "GEM HR"
 app_description = "Employee location sharing"
+
+required_apps = ["erpnext", "hrms"]
+doc_events = {
+    "Employee Checkin": {"before_insert": "gem_mobile.attendance.validate_mobile_punch"}
+}
