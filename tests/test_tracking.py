@@ -62,3 +62,24 @@ class TrackingTests(unittest.TestCase):
         ]
         with patch.object(self.api.time, "time", return_value=1000):
             self.assertEqual([p["employee"] for p in self.api.locations()], ["active"])
+
+    def test_continue_after_checkout_is_explicit_and_visible(self):
+        out = SimpleNamespace(name="OUT2", log_type="OUT")
+        self.frappe.db.get_value.side_effect = lambda doctype, *a, **kw: "EMP1" if doctype == "Employee" else out
+        self.api.publish("OUT2", 17.5, 83.1, after_checkout=True)
+        point = self.frappe.cache.return_value.set_value.call_args.args[1]
+        self.assertEqual(point["log_type"], "OUT")
+        self.frappe.cache.return_value.get_value.return_value = point
+        self.frappe.get_list.return_value = [SimpleNamespace(name="EMP1", employee_name="Employee One")]
+        self.assertEqual(self.api.locations()[0]["employee"], "EMP1")
+        with self.assertRaises(PermissionError):
+            self.api.publish("OUT2", 17.5, 83.1)
+
+    def test_manager_can_view_multiple_current_shares(self):
+        employees = [SimpleNamespace(name=i, employee_name=i) for i in ("E1", "E2")]
+        self.frappe.get_list.return_value = employees
+        self.frappe.cache.return_value.get_value.side_effect = [
+            {"checkin": e.name + "-IN", "updated": 999, "latitude": 17.5, "longitude": 83.1} for e in employees]
+        self.frappe.db.get_value.side_effect = [SimpleNamespace(name=e.name + "-IN", log_type="IN") for e in employees]
+        with patch.object(self.api.time, "time", return_value=1000):
+            self.assertEqual([p["employee"] for p in self.api.locations()], ["E1", "E2"])
