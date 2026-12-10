@@ -7,3 +7,6 @@ name = "gem_mobile"
 version = "1.0.0"
 description = "Permission-scoped live locations for GEM HR"
 authors = [{name = "GEM HR"}]
+
+[tool.flit.module]
+name = "gem_mobile"
