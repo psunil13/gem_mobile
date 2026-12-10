@@ -1,12 +1,20 @@
 [build-system]
-requires = ["flit_core>=3.4,<4"]
+requires = ["flit_core >=3.4,<4"]
 build-backend = "flit_core.buildapi"
 
 [project]
 name = "gem_mobile"
 version = "1.0.0"
 description = "Permission-scoped live locations for GEM HR"
-authors = [{name = "GEM HR"}]
+authors = [{ name = "GEM HR" }]
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    # "frappe~=15.0.0" # Installed and managed by bench.
+]
 
 [tool.flit.module]
 name = "gem_mobile"
+
+[tool.bench.frappe-dependencies]
+frappe = ">=14.0.0,<17.0.0"
