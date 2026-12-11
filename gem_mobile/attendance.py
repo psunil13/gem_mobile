@@ -5,7 +5,7 @@ import frappe
 from frappe.utils import now_datetime
 from hrms.hr.doctype.shift_assignment.shift_assignment import get_employee_shift
 
-RADIUS_METRES = 50
+
 
 
 def coordinates(latitude, longitude):
@@ -54,18 +54,24 @@ def validate_mobile_punch(doc, method=None):
     doc.time = timestamp
     if remote_assignment(employee, timestamp):
         return
-    offices = frappe.get_all("Office Location", fields=["name", "latitude", "longitude"])
-    distances = []
+    offices = frappe.get_all("Office Location", fields=["name", "latitude", "longitude", "radius"])
+    configured = False
     for office in offices:
         if office.name.strip().casefold() == "remote location":
             continue
         target = coordinates(office.latitude, office.longitude)
-        if target is not None and target != (0, 0):
-            distances.append(distance_metres(point, target))
-    if not distances:
-        frappe.throw("No office coordinates are configured. Contact HR before punching.")
-    if min(distances) > RADIUS_METRES:
-        frappe.throw("Move within 50 metres of a registered office to check in or out.")
+        try:
+            radius = float(office.radius)
+        except (ValueError, TypeError):
+            continue
+        if target is None or target == (0, 0) or not math.isfinite(radius) or radius <= 0:
+            continue
+        configured = True
+        if distance_metres(point, target) <= radius:
+            return
+    if not configured:
+        frappe.throw("No office has valid coordinates and a positive radius. Contact HR.")
+    frappe.throw("Move inside the configured radius of a registered office to check in or out.")
 
 
 @frappe.whitelist(methods=["POST"])

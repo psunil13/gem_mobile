@@ -7,3 +7,6 @@ required_apps = ["erpnext", "hrms"]
 doc_events = {
     "Employee Checkin": {"before_insert": "gem_mobile.attendance.validate_mobile_punch"}
 }
+
+after_install = "gem_mobile.setup.install_customizations"
+after_migrate = "gem_mobile.setup.install_customizations"
