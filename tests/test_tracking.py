@@ -18,6 +18,33 @@ class TrackingTests(unittest.TestCase):
         self.api = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, {"frappe": self.frappe}):
             spec.loader.exec_module(self.api)
+        self.policy = patch.object(self.api, "department_allows_tracking", return_value=True)
+        self.allowed = self.policy.start()
+        self.addCleanup(self.policy.stop)
+
+    def test_employee_occasions_only_return_recurring_dates(self):
+        from datetime import date
+        today = date(2026, 12, 11)
+        utils = MagicMock()
+        utils.getdate.side_effect = lambda value=today: value
+        self.frappe.db.exists.return_value = True
+        self.frappe.get_all.return_value = [SimpleNamespace(employee_name="Example",
+            date_of_birth=date(1990, 2, 17), date_of_joining=None)]
+        with patch.dict(sys.modules, {"frappe.utils": utils}):
+            events = self.api.employee_occasions()
+        self.assertEqual(events, [dict(employee_name="Example", kind="birthday", month=2,
+                                       day=17, starts_next_year=False)])
+        self.assertEqual(self.frappe.get_all.call_args.kwargs["filters"], {"status": "Active"})
+        self.frappe.db.exists.return_value = False
+        self.frappe.has_permission.return_value = False
+        with patch.dict(sys.modules, {"frappe.utils": utils}), self.assertRaises(PermissionError):
+            self.api.employee_occasions()
+
+    def test_disabled_department_blocks_publishing(self):
+        self.allowed.return_value = False
+        with self.assertRaises(PermissionError):
+            self.api.publish("IN1", 17, 82)
+        self.frappe.cache.return_value.set_value.assert_not_called()
 
     def test_checkout_rejects_late_update(self):
         self.frappe.db.get_value.side_effect = ["EMP1", SimpleNamespace(name="OUT2", log_type="OUT")]

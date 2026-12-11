@@ -25,8 +25,8 @@ class OfficeFenceTests(unittest.TestCase):
         with patch.dict(sys.modules, {"frappe": self.frappe, "frappe.utils": utils,
             "hrms.hr.doctype.shift_assignment.shift_assignment": self.shift}):
             spec.loader.exec_module(self.api)
-        self.offices = [SimpleNamespace(name="Branch A",latitude=10,longitude=80),
-                        SimpleNamespace(name="Branch B",latitude=20,longitude=81)]
+        self.offices = [SimpleNamespace(name="Branch A",latitude=10,longitude=80,radius=20),
+                        SimpleNamespace(name="Branch B",latitude=20,longitude=81,radius=125)]
         self.assignments = []
         self.frappe.get_all.side_effect = lambda dt, **kw: self.offices if dt == "Office Location" else self.assignments
 
@@ -37,9 +37,9 @@ class OfficeFenceTests(unittest.TestCase):
     def test_both_directions_at_either_office_and_radius_boundary(self):
         for direction in ("IN", "OUT"):
             self.punch(10, 80, direction)
-            self.punch(20 + math.degrees(49.99/6371008.8), 81, direction)
-            with self.assertRaisesRegex(ValueError, "50 metres"):
-                self.punch(20 + math.degrees(50.01/6371008.8), 81, direction)
+            self.punch(20 + math.degrees(124.99/6371008.8), 81, direction)
+            with self.assertRaisesRegex(ValueError, "configured radius"):
+                self.punch(20 + math.degrees(125.01/6371008.8), 81, direction)
 
     def test_remote_active_shift_is_exempt(self):
         self.shift.get_employee_shift.return_value = {"shift_type": SimpleNamespace(name="Remote")}
@@ -50,7 +50,7 @@ class OfficeFenceTests(unittest.TestCase):
         self.assignments.append(SimpleNamespace(shift_type="Remote"))
         self.punch(22,83)
         self.assignments.append(SimpleNamespace(shift_type="Office"))
-        with self.assertRaisesRegex(ValueError, "50 metres"):
+        with self.assertRaisesRegex(ValueError, "configured radius"):
             self.punch(22,83)
 
     def test_missing_invalid_coordinates_and_remote_placeholder(self):
