@@ -1,4 +1,5 @@
 """Office-radius enforcement for GEM mobile punches on Frappe HR v15."""
+import json
 import math
 
 import frappe
@@ -50,6 +51,17 @@ def validate_mobile_punch(doc, method=None):
     point = coordinates(doc.latitude, doc.longitude)
     if point is None:
         frappe.throw("A current GPS location is required to punch.")
+    # Mirror the validated device fix into the fields used by the ERP form.
+    meta = frappe.get_meta("Employee Checkin")
+    for field, value in zip(("custom_latitude_line", "custom_longitude_line"), point):
+        if meta.has_field(field):
+            setattr(doc, field, value)
+    if meta.has_field("custom_map"):
+        doc.custom_map = json.dumps({
+            "type": "FeatureCollection",
+            "features": [{"type": "Feature", "properties": {},
+                          "geometry": {"type": "Point", "coordinates": [point[1], point[0]]}}],
+        })
     timestamp = now_datetime()
     doc.time = timestamp
     if remote_assignment(employee, timestamp):
