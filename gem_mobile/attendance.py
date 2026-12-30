@@ -35,19 +35,32 @@ def distance_metres(point, office):
     return 6371008.8 * 2 * math.asin(math.sqrt(min(1.0, a)))
 
 
-def remote_assignment(employee, timestamp):
-    # HRMS resolves overlapping date ranges and shifts spanning midnight.
-    shift = get_employee_shift(employee, timestamp, consider_default_shift=False)
-    if shift:
-        return shift["shift_type"].name.strip().casefold() == "remote"
+def _remote(value):
+    return (value or "").strip().casefold() == "remote"
 
-    # Outside shift hours, a date assigned exclusively to Remote is still remote.
+
+def remote_assignment(employee, timestamp):
+    shift = get_employee_shift(employee, timestamp, consider_default_shift=False)
+    filters = {"employee": employee, "docstatus": 1, "status": "Active"}
     day = timestamp.date()
-    rows = frappe.get_all("Shift Assignment",
-        filters={"employee": employee, "docstatus": 1, "status": "Active", "start_date": ["<=", day]},
+    if shift:
+        shift_type = shift["shift_type"].name
+        if _remote(shift_type) or _remote(shift.get("shift_location")):
+            return True
+        # HRMS v15 returns shift timings without the assignment location.
+        # Match the selected shift on its start date, including overnight work.
+        filters["shift_type"] = shift_type
+        day = (shift.get("start_datetime") or timestamp).date()
+
+    filters["start_date"] = ["<=", day]
+    rows = frappe.get_all("Shift Assignment", filters=filters,
         or_filters=[["end_date", "is", "not set"], ["end_date", ">=", day]],
-        fields=["shift_type"])
-    return bool(rows) and all((row.shift_type or "").strip().casefold() == "remote" for row in rows)
+        fields=["shift_type", "shift_location"])
+    # Preserve the existing rule for mixed assignments outside shift hours.
+    return bool(rows) and all(
+        _remote(row.shift_type) or _remote(getattr(row, "shift_location", None))
+        for row in rows
+    )
 
 
 def validate_mobile_punch(doc, method=None):
