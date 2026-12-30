@@ -105,3 +105,28 @@ class ShiftLocationTests(unittest.TestCase):
         self.punch(11, 81)
         with self.assertRaisesRegex(ValueError, "configured radius"):
             self.punch(10, 80)
+
+    def test_remote_location_on_regular_shift_for_both_punches(self):
+        self.assignments = [SimpleNamespace(shift_type="GS Madhurawada", shift_location=" Remote ")]
+        start = datetime(2026, 12, 9, 22)
+        self.shift.get_employee_shift.return_value = {
+            "shift_type": SimpleNamespace(name="GS Madhurawada"), "start_datetime": start}
+        for direction in ("IN", "OUT"):
+            self.punch(22, 83, direction)
+            query = self.frappe.get_all.call_args.kwargs
+            self.assertEqual(query["filters"]["shift_type"], "GS Madhurawada")
+            self.assertEqual(query["filters"]["start_date"], ["<=", start.date()])
+            self.assertIn("shift_location", query["fields"])
+        self.assignments[0].shift_location = "Madhurawada"
+        for direction in ("IN", "OUT"):
+            with self.assertRaisesRegex(ValueError, "configured radius"):
+                self.punch(22, 83, direction)
+            self.punch(20, 81, direction)
+
+    def test_remote_location_outside_hours_and_mixed_assignments(self):
+        self.assignments = [SimpleNamespace(shift_type="Day", shift_location="REMOTE")]
+        for direction in ("IN", "OUT"):
+            self.punch(22, 83, direction)
+        self.assignments.append(SimpleNamespace(shift_type="Night", shift_location="Office"))
+        with self.assertRaisesRegex(ValueError, "configured radius"):
+            self.punch(22, 83)
