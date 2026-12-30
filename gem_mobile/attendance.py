@@ -1,12 +1,20 @@
-"""Office-radius enforcement for GEM mobile punches on Frappe HR v15."""
+"""Shift Location radius enforcement for GEM mobile punches on Frappe HR v15."""
 import json
 import math
 
 import frappe
 from frappe.utils import now_datetime
+from hrms.hr.doctype.employee_checkin.employee_checkin import EmployeeCheckin
 from hrms.hr.doctype.shift_assignment.shift_assignment import get_employee_shift
 
 
+class MobileEmployeeCheckin(EmployeeCheckin):
+    def validate_distance_from_shift_location(self):
+        # The before_insert hook already checked this mobile punch against all
+        # locations. HRMS otherwise checks just the first assigned location.
+        if self.is_new() and self.device_id == "GEM Mobile":
+            return
+        return super().validate_distance_from_shift_location()
 
 
 def coordinates(latitude, longitude):
@@ -66,14 +74,15 @@ def validate_mobile_punch(doc, method=None):
     doc.time = timestamp
     if remote_assignment(employee, timestamp):
         return
-    offices = frappe.get_all("Office Location", fields=["name", "latitude", "longitude", "radius"])
+    custom = ("custom_latitude_coordinates", "custom_longitude_coordinates", "custom_radius_range")
+    location_meta = frappe.get_meta("Shift Location")
+    if not all(location_meta.has_field(field) for field in custom):
+        frappe.throw("Shift Location coordinate and radius fields are missing. Contact HR.")
     configured = False
-    for office in offices:
-        if office.name.strip().casefold() == "remote location":
-            continue
-        target = coordinates(office.latitude, office.longitude)
+    for location in frappe.get_all("Shift Location", fields=list(custom)):
+        target = coordinates(location.custom_latitude_coordinates, location.custom_longitude_coordinates)
         try:
-            radius = float(office.radius)
+            radius = float(location.custom_radius_range)
         except (ValueError, TypeError):
             continue
         if target is None or target == (0, 0) or not math.isfinite(radius) or radius <= 0:
@@ -82,8 +91,8 @@ def validate_mobile_punch(doc, method=None):
         if distance_metres(point, target) <= radius:
             return
     if not configured:
-        frappe.throw("No office has valid coordinates and a positive radius. Contact HR.")
-    frappe.throw("Move inside the configured radius of a registered office to check in or out.")
+        frappe.throw("No Shift Location has valid coordinates and a positive radius. Contact HR.")
+    frappe.throw("Move inside the configured radius of any Shift Location to check in or out.")
 
 
 @frappe.whitelist(methods=["POST"])
