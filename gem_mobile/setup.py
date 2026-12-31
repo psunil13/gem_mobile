@@ -1,29 +1,27 @@
-"""Provision only missing mobile schema. Existing client records stay in place."""
-import frappe
+"""Install missing fields only. Existing field settings and records are preserved."""
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
 
+def coordinate(fieldname, label, after):
+    return dict(fieldname=fieldname, label=label, fieldtype="Float", precision="8", insert_after=after)
+
+
 def install_customizations():
-    create_custom_fields({"Department": [{
-        "fieldname": "custom_enable_live_tracking", "label": "Enable Live Tracking",
-        "fieldtype": "Check", "default": "0", "insert_after": "department_name",
-    }]}, update=False)
-    ensure_doctype("Office Location", [
-        ("latitude", "Latitude", "Float"), ("longitude", "Longitude", "Float"),
-        ("radius", "Radius (metres)", "Int"),
-    ])
-
-
-
-def ensure_doctype(name, fields):
-    if frappe.db.exists("DocType", name):
-        return
-    frappe.get_doc({
-        "doctype": "DocType", "name": name, "module": "Custom", "custom": 1,
-        "autoname": "Prompt", "track_changes": 1,
-        "fields": [dict(fieldname=key, label=label, fieldtype=kind,
-                        **({"precision": "8"} if kind == "Float" else {}))
-                   for key, label, kind in fields],
-        "permissions": [dict(role="System Manager", read=1, write=1, create=1),
-                        dict(role="HR Manager", read=1, write=1, create=1)],
-    }).insert()
+    create_custom_fields({
+        "Department": [
+            dict(fieldname="custom_enable_live_tracking", label="Enable Live Tracking",
+                 fieldtype="Check", default="0", insert_after="department_name"),
+        ],
+        "Shift Location": [
+            dict(fieldname="custom_radius_range", label="Radius Range", fieldtype="Float",
+                 description="Allowed distance in metres", insert_after="checkin_radius"),
+            coordinate("custom_latitude_coordinates", "Latitude Coordinates", "latitude"),
+            coordinate("custom_longitude_coordinates", "Longitude Coordinates", "longitude"),
+        ],
+        "Employee Checkin": [
+            dict(coordinate("custom_latitude_line", "Latitude Coordinates", "latitude"), read_only=1),
+            dict(coordinate("custom_longitude_line", "Longitude Coordinates", "longitude"), read_only=1),
+            dict(fieldname="custom_map", label="Punch Location", fieldtype="Geolocation",
+                 read_only=1, insert_after="custom_longitude_line"),
+        ],
+    }, update=False)

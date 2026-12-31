@@ -11,3 +11,10 @@ doc_events = {
 
 after_install = "gem_mobile.setup.install_customizations"
 after_migrate = "gem_mobile.setup.install_customizations"
+
+# Support existing APKs without requiring Server Scripts on new sites.
+override_whitelisted_methods = {
+    "get_employee_connect_directory": "gem_mobile.self_service.get_employee_connect_directory",
+    "get_my_leave_balances": "gem_mobile.self_service.get_my_leave_balances",
+    "get_my_attendance_summary": "gem_mobile.self_service.get_my_attendance_summary",
+}
