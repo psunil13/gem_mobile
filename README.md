@@ -1,31 +1,18 @@
 # GEM Mobile for ERPNext v15
 
-Publish the contents of this directory at the root of a GitHub repository named gem_mobile. The package targets Frappe Framework 15.121.3 through the end of v15 and requires ERPNext and Frappe HR on the site.
+Install on a Frappe v15 bench with ERPNext and Frappe HR installed. Add the psunil13/gem_mobile main branch to the bench and deploy. Install GEM Mobile on each new site. For existing sites, update the bench and migrate the site. Confirm the site's Apps page shows the deployed commit.
 
-On Frappe Cloud, add the repository and branch under the private bench group's Apps tab. Deploy the bench update, then choose GEM Mobile under the target site's Apps > Install App. On a provider-managed bench, supply the repository URL to the provider for installation.
+## Included automatically
 
-Android starts a visible foreground location service after the employee opts in. The service can run after leaving or dismissing the app. Android force-stop, a device restart, revoked permissions or system termination can end updates. The service keeps credentials only in memory. Use Stop sharing in the notification or app to end updates. At check-out, Stop sharing at check-out is selected by default. Clearing it explicitly continues sharing. On the next check-in, the employee chooses again.
+- The APK's get_employee_connect_directory, get_my_leave_balances and get_my_attendance_summary calls are handled by Python methods. No Server Script configuration is required. Existing enabled scripts under those names retain priority for eligible users.
+- Active employees see the active work directory, including company email and profile image. HR Managers without an employee link need Employee read access and see permitted records. The built-in directory excludes personal email and phone numbers.
+- Employees see their own HRMS leave allocations and submitted attendance from the first of the month through today. Work From Home counts as present. Worked Today runs from the first IN to the latest OUT, or to site time while checked in.
+- Install and migration add missing fields only. Department gets custom_enable_live_tracking. Shift Location gets custom_radius_range, custom_latitude_coordinates and custom_longitude_coordinates. Employee Checkin gets custom_latitude_line, custom_longitude_line and custom_map. Existing field settings and client records remain untouched.
 
-The server validates the employee's current check-in or explicitly continued check-out and stores one location per employee for up to 90 seconds. The manager map refreshes every 20 seconds and applies Employee read permissions and the assigned HR Manager role.
+## Client-specific setup
 
-Verify on two employee phones and one manager phone. Opt in on both employee phones, dismiss one app, and move the devices. Confirm both names appear under the map and each row selects its marker. Check out with stop selected on one phone and cleared on the other. Confirm only the continuing employee remains. Stop from its notification and verify the point disappears. Also verify an employee who declines sharing never appears.
-
-## Mobile check-in and check-out
-
-Deploy version 1.3.0 to the bench and update the site before distributing the corresponding APK. The app posts to gem_mobile.attendance.punch and gets a fresh GPS fix at confirmation. The server uses the authenticated employee and site time. The Employee Checkin before-insert hook also validates older GEM Mobile submissions. Background location updates do not trigger attendance punches.
-
-Remote assignments are exempt. Other GEM Mobile punches (IN and OUT) must fall within any configured Shift Location, regardless of the assigned branch. Only the custom coordinate pair and positive radius are used. Verify the locations before deployment.
-
-On staging, verify both punch directions inside and outside the boundary with an office employee, and verify a Remote-assigned employee can punch away from the branches.
-
-## Client setup and employee data
-
-Installation and migration add Department.custom_enable_live_tracking (Check, off by default). Enable it for each eligible department. Employees must individually opt in. The server checks department eligibility on publish and when displaying a cached position.
-
-The installer creates the following minimal custom DocTypes only when missing. HR Managers and System Managers can maintain them. Configure each client's read permissions and populate its own records.
-
-- Shift Location uses custom_latitude_coordinates, custom_longitude_coordinates and custom_radius_range (metres).
-- Employee occasions use active Employee records. Signed-in active employees can read names and recurring month/day through employee_occasions. Birth years are omitted.
-- Employee, Department, Shift Assignment, Employee Checkin, Event and Holiday List are ERPNext, Frappe or Frappe HR records. Link an active Employee.user_id to the login for employee services. Task owners and assignments use User IDs.
-- The Employees directory calls the site's get_employee_connect_directory API. The personal profile uses Employee directly. Public holidays come from Holiday List.
-- Site API dependencies for employee self-service are get_my_leave_balances and get_my_attendance_summary. Directory and messaging use get_employee_connect_directory, get_my_chats, get_my_chat_history, send_employee_message, send_friend_request and respond_friend_request. Deploy the client's corresponding server scripts or provider app and its messaging schema separately. These API implementations and client records are outside this package.
+1. Link active Employee records to the correct user accounts. Assign HR Manager only where appropriate. Configure standard ERP permissions for Employee Checkin creation and reading, leave, attendance and payroll. Provide the client's leave allocations and HR data.
+2. Populate the three custom Shift Location fields with the client's latitude, longitude and positive radius in metres. Verify precision before use. The legacy Office Location records and standard coordinate fields are not used. Missing locations block non-Remote punches.
+3. A submitted active assignment with Remote as Shift Type or Shift Location permits GEM mobile check-in and check-out anywhere with a valid GPS fix. Otherwise the punch must fall within any configured Shift Location. Outside shift hours all assignments covering the date must qualify for the Remote exemption.
+4. Enable Live Tracking on participating departments. Sharing is off by default and requires the employee's opt-in and device permissions. Checkout can continue sharing. Uncheck and confirm to stop at checkout. Only HR Managers can access the map for permitted active employees. Movement alerts require permission to read Employee Checkin coordinates.
+5. Verify employee and HR logins on a test site. Check the three API responses, directory filters, leave and attendance totals, both punches and department tracking visibility. No client data or credentials are included. The hidden chat and friend features are outside this installation.
